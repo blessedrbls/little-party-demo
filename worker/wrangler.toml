@@ -1,10 +1,19 @@
 # Конфіг для деплою через Wrangler (необов'язково — можна і через панель Cloudflare).
-# Токен і chat id сюди НЕ пишемо: вони задаються як секрети (див. README.md).
+# Токен, chat id і секрети бота сюди НЕ пишемо: вони задаються як секрети (див. README.md).
 name = "little-party-orders"
 main = "worker.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
 preview_urls = false
+
+# Кожні 5 хвилин дошле в Telegram заявки, які не пішли з першого разу
+[triggers]
+crons = ["*/5 * * * *"]
+
+# Сховище: резервні копії заявок, фото і список наборів/фігур, доданих через бота
+[[kv_namespaces]]
+binding = "SHOP"
+id = "b316ecb83f3e4a1f85b474e1a9aa5803"
 
 [vars]
 ALLOWED_ORIGINS = "https://blessedrbls.github.io"

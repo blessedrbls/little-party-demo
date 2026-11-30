@@ -176,7 +176,7 @@
   const qtyOf = (group, x) => (palette(x) ? colorQty(x.id) : state[group][x.id] || 0);
   // Палітри є в латексі й фольгі; id позицій у цих групах не перетинаються
   const paletteGroup = (id) => ["latex", "foil"].find((g) => SHOP[g].some((x) => x.id === id && x.palette)) || "latex";
-  const swatchSrc = (pal, c) => `colors/${pal.folder}/sm/${c.id}.jpg`;
+  const swatchSrc = (pal, c) => c.src || `colors/${pal.folder}/sm/${c.id}.jpg`; // src — фото, додане через бота
 
   const icons = {
     heart: `<svg viewBox="0 0 40 40"><defs><linearGradient id="gH" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbe2f3"/><stop offset=".5" stop-color="#e58fd0"/><stop offset="1" stop-color="#b54aa6"/></linearGradient></defs><path d="M20 34S5 25 5 14.5C5 9.8 8.6 6.5 12.6 6.5c3 0 5.6 1.8 7.4 4.4 1.8-2.6 4.4-4.4 7.4-4.4 4 0 7.6 3.3 7.6 8C35 25 20 34 20 34z" fill="url(#gH)"/><path d="M10 12c1-2.4 3-3 4.5-2.6" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none" opacity=".8"/></svg>`,
@@ -929,6 +929,44 @@
     };
   }
 
+  let lastFailed = null;
+
+  // Текст заявки для месенджера, якщо відправка з сайту не вдалася
+  function orderText(p) {
+    const [y, m, d] = (p.date || "").split("-");
+    return [
+      "Заявка з сайту Little Party:",
+      ...p.items.map((i) => `• ${i}`),
+      `Сума: ${p.total}`,
+      `Ім'я: ${p.name}`,
+      `Телефон: ${p.phone}`,
+      `Дата: ${d}.${m}.${y}, час: ${p.time}`,
+      `${p.delivery}${p.delivery === DELIVERY.pickup ? "" : `: ${p.address}`}`,
+      p.comment ? `Коментар: ${p.comment}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
+
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // запасний шлях для старих браузерів і вбудованих переглядачів
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove();
+      return ok;
+    }
+  }
+
   async function send(data) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 15000);
@@ -986,6 +1024,7 @@
         try {
           await send(payload());
         } catch (err) {
+          lastFailed = payload(); // щоб клієнт міг скопіювати заявку і надіслати в месенджер
           showPanel("error");
           return;
         } finally {
@@ -1002,6 +1041,11 @@
       showPanel("success");
     });
     $("#order-retry").addEventListener("click", () => showPanel("form"));
+    $("#order-copy").addEventListener("click", async (e) => {
+      if (!lastFailed) return;
+      const ok = await copyText(orderText(lastFailed));
+      e.currentTarget.textContent = ok ? "Скопійовано ✓ Вставте в чат" : "Не вдалося скопіювати";
+    });
     updateDelivery();
   }
 
@@ -1103,19 +1147,59 @@
     });
   }
 
-  async function loadSheet() {
-    if (!SHEET_URL) return;
-    try {
-      const res = await fetch(SHEET_URL, { cache: "no-store" });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      applySheet(parseCSV(await res.text()));
-      renderTabs();
-      renderSets();
-      renderBuilder();
-      updateSummary();
-    } catch (err) {
-      console.warn("Не вдалося завантажити таблицю, залишаю ціни з data.js", err);
+  // Набори і фігури, які власниця додала через Telegram-бота (worker: GET /items)
+  function applyBotItems(data) {
+    [...(data.sets || [])].reverse().forEach((s) => {
+      if (findSet(s.id)) return;
+      const cats = Array.isArray(s.categories) ? s.categories : [];
+      SHOP.sets.unshift({
+        id: s.id,
+        title: s.title,
+        image: s.image,
+        categories: cats,
+        occasion: cats.includes("first") ? "first" : cats.includes("newborn") ? "newborn" : "birthday",
+        price: num(s.price),
+      });
+    });
+    const pal = SHOP.colors.figures;
+    if (!pal) return;
+    (data.figures || []).forEach((f) => {
+      if (pal.items.some((c) => c.id === f.id)) return;
+      const group = pal.groups.some((g) => g.id === f.group) ? f.group : "party";
+      pal.items.push({ id: f.id, name: f.name, hex: "#f3e9f1", group, price: num(f.price), src: f.src });
+    });
+  }
+
+  async function getText(url) {
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.text();
+  }
+
+  // Спершу доданe через бота, потім таблиця (таблиця може змінити ціни і сховати набори)
+  async function loadRemote() {
+    const [items, sheet] = await Promise.allSettled([
+      WORKER_URL ? getText(`${WORKER_URL}/items`) : Promise.reject(new Error("no worker")),
+      SHEET_URL ? getText(SHEET_URL) : Promise.reject(new Error("no sheet")),
+    ]);
+    let changed = false;
+    if (items.status === "fulfilled") {
+      try {
+        applyBotItems(JSON.parse(items.value));
+        changed = true;
+      } catch (err) {
+        console.warn("Не вдалося прочитати набори з бота", err);
+      }
     }
+    if (sheet.status === "fulfilled") {
+      applySheet(parseCSV(sheet.value));
+      changed = true;
+    } else if (SHEET_URL) console.warn("Не вдалося завантажити таблицю, залишаю ціни з data.js", sheet.reason);
+    if (!changed) return;
+    renderTabs();
+    renderSets();
+    renderBuilder();
+    updateSummary();
   }
 
   initContacts();
@@ -1123,5 +1207,5 @@
   initBuilder();
   initOrder();
   initDialogs();
-  loadSheet();
+  loadRemote();
 })();
