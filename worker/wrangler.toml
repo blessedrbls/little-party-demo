@@ -1,6 +1,7 @@
 # Конфіг для деплою через Wrangler (необов'язково — можна і через панель Cloudflare).
 # Токен, chat id і секрети бота сюди НЕ пишемо: вони задаються як секрети (див. README.md).
 name = "little-party-orders"
+account_id = "db416915f5ca201c1141e4b55e240fb5"
 main = "worker.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
@@ -13,7 +14,7 @@ crons = ["*/5 * * * *"]
 # Сховище: резервні копії заявок, фото і список наборів/фігур, доданих через бота
 [[kv_namespaces]]
 binding = "SHOP"
-id = "b316ecb83f3e4a1f85b474e1a9aa5803"
+id = "b8f85407ad004895a08a187e584cf3fa"
 
 [vars]
-ALLOWED_ORIGINS = "https://blessedrbls.github.io"
+ALLOWED_ORIGINS = "https://blessedrbls.github.io,https://little-party-studio.little-party-demo.workers.dev"

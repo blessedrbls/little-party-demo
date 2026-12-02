@@ -7,7 +7,7 @@
    * SHEET_URL — посилання на опубліковану Google Таблицю у форматі CSV (див. README.md).
    *   Порожньо — ціни й набори беруться з data.js.
    */
-  const WORKER_URL = "https://little-party-orders.aleksstarichenko.workers.dev";
+  const WORKER_URL = "https://little-party-orders.little-party-demo.workers.dev";
   const SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTfW-BmLbM8wQtoo2HUUlvE715ER7VLKia6Zu039rMw0sPwoefa3rF4dPLaanQD1tqN4EQ_pH2WzfF3/pub?gid=0&single=true&output=csv";
 
   const $ = (sel, root = document) => root.querySelector(sel);

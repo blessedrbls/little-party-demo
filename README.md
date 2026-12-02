@@ -2,7 +2,7 @@
 
 A website for a small balloon decoration studio in Troieshchyna, Kyiv. Customers can browse ready-made balloon sets with prices, put together their own set in a builder (with real balloon colours) and send an order request that lands in the studio's Telegram.
 
-**Live site:** https://blessedrbls.github.io/little-party-demo/
+**Live site:** https://little-party-studio.little-party-demo.workers.dev/ (Cloudflare; mirror on GitHub Pages: https://blessedrbls.github.io/little-party-demo/)
 
 > The site UI is in Ukrainian: the client's customers are local.
 

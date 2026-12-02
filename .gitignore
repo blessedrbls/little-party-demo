@@ -6,3 +6,10 @@ sheet/instrukciya-dlya-ruslany.txt
 worker/.webhook-secret
 worker/.admin-code
 sheet/bot-link-dlya-ruslany.txt
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
