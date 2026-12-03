@@ -17,4 +17,4 @@ binding = "SHOP"
 id = "b8f85407ad004895a08a187e584cf3fa"
 
 [vars]
-ALLOWED_ORIGINS = "https://blessedrbls.github.io,https://little-party-studio.little-party-demo.workers.dev"
+ALLOWED_ORIGINS = "https://littleparty.com.ua,https://www.littleparty.com.ua,https://little-party-studio.little-party-demo.workers.dev,https://blessedrbls.github.io"
