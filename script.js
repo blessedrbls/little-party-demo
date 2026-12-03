@@ -3,7 +3,7 @@
 
   /* ---------- Налаштування ----------
    * WORKER_URL — адреса Cloudflare Worker, який пересилає заявки в Telegram (див. worker/README.md).
-   *   Порожньо — форма працює в демо-режимі й нічого не надсилає.
+   *   Порожньо — форма нічого не надсилає (для локальної перевірки).
    * SHEET_URL — посилання на опубліковану Google Таблицю у форматі CSV (див. README.md).
    *   Порожньо — ціни й набори беруться з data.js.
    */
@@ -984,7 +984,6 @@
   }
 
   function initOrder() {
-    $("#order-demo").hidden = !!WORKER_URL;
     form.addEventListener("change", (e) => {
       if (e.target.name === "delivery") updateDelivery();
       if (e.target.name === "contact") updateContact();
@@ -1032,7 +1031,7 @@
           btn.textContent = "Відправити заявку";
         }
       }
-      // Без WORKER_URL — демо: дані нікуди не надсилаються
+      // Без WORKER_URL (локальна перевірка) дані нікуди не надсилаються
       form.reset();
       form.date.value = ""; // у прихованих полів reset не скидає значення
       form.time.value = "";

@@ -413,7 +413,8 @@ textarea.input { resize: vertical; min-height: 88px; }
 /* ===== Футер ===== */
 .footer { padding: 24px 0 32px; font-size: 14px; color: var(--text-soft); }
 .footer__inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; }
-.footer__demo { padding: 4px 12px; border-radius: 99px; border: 1px solid var(--gold-soft); color: var(--gold-deep); font-weight: 600; }
+.footer__link { color: var(--text-soft); text-decoration: underline; text-underline-offset: 3px; }
+.footer__link:hover { color: var(--gold-deep); }
 
 /* ===== Діалоги ===== */
 dialog { padding: 0; border: 0; color: var(--text); }
@@ -447,7 +448,8 @@ dialog::backdrop { background: rgba(40, 28, 60, .55); backdrop-filter: blur(4px)
 .field__error { display: none; font-size: 13px; color: var(--danger); }
 .field.is-invalid .input { border-color: var(--danger); }
 .field.is-invalid .field__error { display: block; }
-.order__demo { text-align: center; font-size: 13px; color: var(--text-soft); }
+.order__note { text-align: center; font-size: 12.5px; line-height: 1.45; color: var(--text-soft); }
+.order__note a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 
 .success { display: grid; justify-items: center; gap: 10px; padding: 48px 24px calc(48px + env(safe-area-inset-bottom)); text-align: center; }
 .success__icon { font-size: 56px; animation: float 4s ease-in-out infinite; }
