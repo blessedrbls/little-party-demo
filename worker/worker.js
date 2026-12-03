@@ -9,7 +9,8 @@
  *
  * Секрети (Cloudflare → Worker → Settings → Variables and Secrets):
  *   TELEGRAM_TOKEN   — токен бота від @BotFather                 (Secret)
- *   CHAT_ID          — куди слати заявки: id чату чи групи         (Secret)
+ *   CHAT_ID          — куди слати заявки, якщо групу не підключено (Secret)
+ *                      Групу підключає адмін командою /orders_here у самій групі
  *   WEBHOOK_SECRET   — випадковий рядок для вебхука Telegram       (Secret)
  *   ADMIN_CODE       — код, за яким новий адмін підключається до бота (Secret)
  *   ALLOWED_ORIGINS  — домени сайту через кому                     (Text, у wrangler.toml)
@@ -219,8 +220,26 @@ async function tg(env, method, body) {
   }
 }
 
+// Куди слати заявки: група, підключена командою /orders_here, інакше CHAT_ID
 async function sendOrder(env, text) {
-  const r = await tg(env, "sendMessage", { chat_id: env.CHAT_ID, text, parse_mode: "HTML", disable_web_page_preview: true });
+  const send = (chat_id) => tg(env, "sendMessage", { chat_id, text, parse_mode: "HTML", disable_web_page_preview: true });
+  let group = null;
+  try {
+    group = await env.SHOP.get("orderChat");
+  } catch {}
+  if (group) {
+    let r = await send(group);
+    const moved = r && r.parameters && r.parameters.migrate_to_chat_id;
+    if (moved) {
+      // Група стала супергрупою і отримала новий id
+      await env.SHOP.put("orderChat", String(moved));
+      r = await send(moved);
+    }
+    if (r && r.ok) return true;
+    console.error("order group send failed", r && r.description);
+  }
+  // Запасний варіант: якщо група недоступна, заявка йде на CHAT_ID, щоб не загубитися
+  const r = await send(env.CHAT_ID);
   return !!(r && r.ok);
 }
 
@@ -304,6 +323,7 @@ const HELP = [
   "",
   "/list — що додано через бота",
   "/orders — останні заявки з сайту",
+  "/orders_here — написати в групі, щоб заявки приходили туди",
   "/cancel — скасувати додавання",
 ].join("\n");
 
@@ -327,10 +347,30 @@ const priceOf = (s) => {
   return m ? Number(m[0]) : null;
 };
 
+// Група для заявок: адмін пише в групі /orders_here — і заявки з сайту йдуть туди
+async function handleGroup(msg, env) {
+  const groupId = String(msg.chat.id);
+  if (msg.migrate_to_chat_id) {
+    if ((await env.SHOP.get("orderChat")) === groupId) await env.SHOP.put("orderChat", String(msg.migrate_to_chat_id));
+    return;
+  }
+  const cmd = (msg.text || "").trim().split(/\s+/)[0].split("@")[0];
+  if (cmd !== "/orders_here" && cmd !== "/orders_stop") return;
+  if (!msg.from || !(await isAdmin(env, msg.from.id))) return; // тільки адміни бота
+  if (cmd === "/orders_here") {
+    await env.SHOP.put("orderChat", groupId);
+    return say(env, groupId, "Готово ✅ Тепер заявки з сайту приходитимуть у цю групу.");
+  }
+  if ((await env.SHOP.get("orderChat")) === groupId) await env.SHOP.delete("orderChat");
+  return say(env, groupId, "Заявки більше не надсилаються в цю групу.");
+}
+
 async function handleUpdate(u, env) {
   if (u.callback_query) return handleButton(u.callback_query, env);
   const msg = u.message;
-  if (!msg || !msg.chat || msg.chat.type !== "private") return;
+  if (!msg || !msg.chat) return;
+  if (msg.chat.type === "group" || msg.chat.type === "supergroup") return handleGroup(msg, env);
+  if (msg.chat.type !== "private") return;
   const chatId = msg.chat.id;
   const text = (msg.text || "").trim();
 
